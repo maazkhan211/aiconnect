@@ -19,8 +19,9 @@ const ACKNOWLEDGEMENT_WAIT_MS = DEFAULT_REQUEST_TIMEOUT_MSEC;
 const ACKNOWLEDGED = 'notifications/subscriptions/acknowledged';
 
 // How a subscription ended: with the task's end; its stream dropped after the server acknowledged the task; one of its
-// requests did not reach the server; the server refused it or acknowledged nothing in time; the server left the task
-// out of its acknowledgement, as a server that pushes no state does; or it no longer knows the task.
+// requests did not reach the server, or its stream ended before the acknowledgement; the server refused it with an
+// error or acknowledged nothing in time; the server left the task out of its acknowledgement, as a server that pushes
+// no state does; or it no longer knows the task.
 export type Watched = TaskEnd | 'dropped' | 'unreached' | 'refused' | 'unfollowed' | 'unknown';
 
 type Params = { _meta?: Record<string, unknown>; notifications?: { taskIds?: unknown } } | undefined;
@@ -157,14 +158,18 @@ export class TaskSubscription {
       this.settle('unreached');
       return;
     }
+    if (!this.acknowledged) {
+      this.settle('refused');
+    }
     this.ended();
   }
 
-  // The stream ended. Before an acknowledgement it was refused; after one, the read it started ends first.
+  // The stream ended. Before an acknowledgement and with no error from the server, something between it and the page
+  // closed the stream, so the next subscription asks again; after one, the read it started ends first.
   private ended(): void {
     this.open = false;
     if (!this.acknowledged) {
-      this.settle('refused');
+      this.settle('unreached');
       return;
     }
     void this.reading.then(() => this.settle('dropped'));

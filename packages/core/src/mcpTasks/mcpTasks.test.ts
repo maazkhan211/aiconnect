@@ -291,6 +291,39 @@ test('a server that stays out of reach is asked for the subscription six times m
     assert.equal(listens, 7);
   });
 
+// A subscription's event stream that a proxy or a network change ends before the server acknowledged it: the
+// connection closes cleanly, or the read of its body fails.
+const EARLY_ENDS = [
+  ['closes', (body: ReadableStreamDefaultController) => body.close()],
+  ['is reset', (body: ReadableStreamDefaultController) => body.error(new TypeError('terminated'))],
+] as const;
+
+for (const [how, end] of EARLY_ENDS) {
+  test(`a task is followed to its result when its first subscription ${how} before the acknowledgement`,
+    async (t) => {
+      openTab(t);
+      const server = modernTaskServer();
+      let listens = 0;
+      const source = new McpToolSource(await listening(server.http, t), 'reports', {
+        fetch: (url, init) => {
+          if (String(init?.body).includes('"subscriptions/listen"') && (listens += 1) === 1) {
+            const headers = { 'content-type': 'text/event-stream' };
+            return Promise.resolve(new Response(new ReadableStream({ start: end }), { headers }));
+          }
+          return fetch(url, init);
+        },
+      });
+      const call = source.callTool('report', {});
+      await server.created;
+      // Past the delay before the second subscription.
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      server.finish('Done after the early end');
+      assert.equal(await call, 'Done after the early end');
+      assert.equal(listens, 2);
+      assert.equal(server.runs(), 1);
+    });
+}
+
 test('a server that refuses the subscription leaves the outcome unknown and is asked nothing in a loop', async (t) => {
   openTab(t);
   const server = modernTaskServer({ refusesListen: true });

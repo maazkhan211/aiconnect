@@ -6,14 +6,14 @@
 // since a state sent before that acknowledgement reached no stream. A stream that ends while the task works opens
 // again after a delay that doubles, a few times at most, and a stream that stayed open a while counts as a healthy
 // one. A request that does not reach the server, as while the network is down or the server restarts, is tried again
-// within the same attempts. A server that leaves the task out of its acknowledgement pushes no state of it, so the
-// client asks for the task with `tasks/get` at the server's own interval until the task ends (taskPolling.ts). The
-// outcome is unknown, and the model reads the interrupted result, when the client cannot follow the task: the server
-// refuses the subscription, acknowledges nothing within 60 seconds (a fetch that reads each answer whole never sees
-// the acknowledgement), forgets the task, ends its streams too often, or keeps the task past its time to live,
-// measured from when the client received each state. The visitor's Stop sends `tasks/cancel`, as the extension asks in
-// place of `notifications/cancelled`, and so does a task that asks for input. A chat that leaves the page stops
-// waiting and leaves the task to run.
+// within the same attempts, and so is a stream that ends before the server acknowledged it. A server that leaves the
+// task out of its acknowledgement pushes no state of it, so the client asks for the task with `tasks/get` at the
+// server's own interval until the task ends (taskPolling.ts). The outcome is unknown, and the model reads the
+// interrupted result, when the client cannot follow the task: the server refuses the subscription, acknowledges
+// nothing within 60 seconds (a fetch that reads each answer whole never sees the acknowledgement), forgets the task,
+// ends its streams too often, or keeps the task past its time to live, measured from when the client received each
+// state. The visitor's Stop sends `tasks/cancel`, as the extension asks in place of `notifications/cancelled`, and so
+// does a task that asks for input. A chat that leaves the page stops waiting and leaves the task to run.
 
 import { DEFAULT_REQUEST_TIMEOUT_MSEC } from '@modelcontextprotocol/client';
 import type { JSONRPCNotification } from '@modelcontextprotocol/client';
