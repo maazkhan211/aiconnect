@@ -324,6 +324,26 @@ for (const [how, end] of EARLY_ENDS) {
     });
 }
 
+test('a subscription answered with a result and no acknowledgement is not asked again', async (t) => {
+  openTab(t);
+  const server = modernTaskServer();
+  let listens = 0;
+  const source = new McpToolSource(await listening(server.http, t), 'reports', {
+    fetch: (url, init) => {
+      const body = String(init?.body);
+      if (body.includes('"subscriptions/listen"')) {
+        listens += 1;
+        const { id } = JSON.parse(body) as { id: string };
+        return Promise.resolve(Response.json({ jsonrpc: '2.0', id, result: {} }));
+      }
+      return fetch(url, init);
+    },
+  });
+  assert.equal(await source.callTool('report', {}), INTERRUPTED);
+  assert.equal(listens, 1);
+  assert.equal(server.runs(), 1);
+});
+
 test('a server that refuses the subscription leaves the outcome unknown and is asked nothing in a loop', async (t) => {
   openTab(t);
   const server = modernTaskServer({ refusesListen: true });
